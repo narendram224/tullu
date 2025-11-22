@@ -125,6 +125,8 @@ class WebSocketManager extends EventEmitter {
     this.socket.on('connect', () => {
       this.reconnectAttempts = 0;
       this.emit('connected');
+      // Request online users list after connection
+      this.getOnlineUsers();
     });
     
 
@@ -132,6 +134,16 @@ class WebSocketManager extends EventEmitter {
       this.emit('disconnected');
       this.attemptReconnect();
       console.log('WebSocket disconnected');
+    });
+
+    // Handle user status updates
+    this.socket.on('user:status', (data: { userId: string; status: 'ONLINE' | 'OFFLINE'; lastSeen?: string }) => {
+      this.emit('userStatus', data);
+    });
+
+    // Handle online users list
+    this.socket.on('user:onlineList', (userIds: string[]) => {
+      this.emit('onlineUsers', userIds);
     });
 
     // Handle new incoming messages
@@ -213,6 +225,10 @@ this.socket.on('call:ice-candidate', (data: { callId: string; candidate: any }) 
     }
     this.socket?.disconnect();
     this.socket = null;
+  }
+  // New method to get online users
+  getOnlineUsers() {
+    this.socket?.emit('user:getOnline');
   }
 
   // ... rest of your WebSocket methods remain unchanged ...

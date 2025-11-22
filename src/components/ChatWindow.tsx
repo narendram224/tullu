@@ -53,7 +53,8 @@ export function ChatWindow() {
     sendMessage, 
     setTyping,
     markAsRead,
-    connectionStatus 
+    connectionStatus ,
+     isUserOnline
   } = useChatStore();
   
   const { user } = useAuth();
@@ -373,6 +374,20 @@ export function ChatWindow() {
                   {participant?.name?.[0]?.toUpperCase()}
                 </AvatarFallback>
               </Avatar>
+              <div className="flex items-center gap-2">
+  <div className={cn(
+    "w-2 h-2 rounded-full",
+    isUserOnline(participant?.id || '') ? "bg-emerald-500" : "bg-slate-400"
+  )} />
+  <p className="text-sm text-slate-500 dark:text-slate-400">
+    {isUserOnline(participant?.id || '') 
+      ? 'Online'
+      : participant?.lastSeen 
+        ? `Last seen ${format(new Date(participant.lastSeen), 'hh:mm a')}`
+        : 'Offline'
+    }
+  </p>
+</div>
               {participant?.status === 'ONLINE' && <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full ring-2 ring-white dark:ring-slate-900" />}
             </div>
             <div className="space-y-1">
@@ -405,27 +420,31 @@ export function ChatWindow() {
 
         <div className="*:data-[slot=avatar]:ring-background flex -space-x-2 *:data-[slot=avatar]:ring-2 ">
           
-          {allParticipants.map((participant) => (
-             <Tooltip>
-              <TooltipTrigger asChild>
-                <div className="relative">
-
-            <Avatar key={participant.id} className="h-6 w-6 ring-2 ring-white dark:ring-slate-800 shadow-sm">
-              <AvatarImage src={participant?.avatar || ''} alt={participant?.name} />
-              <AvatarFallback className="bg-linear-to-br from-wa-green to-sky-500 text-white font-semibold">
-                {participant.name[0].toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-              {participant?.status === 'ONLINE' && <div className="absolute top-0 -left-1 w-2 h-2 bg-emerald-500 rounded-full ring-2 ring-white dark:ring-slate-900" />}
-                </div>
-
-            </TooltipTrigger>
-            <TooltipContent>
-              {participant.name}
-            </TooltipContent>
-            </Tooltip>
-          ))}
- 
+         {allParticipants.map((participant) => (
+  <Tooltip key={participant.id}>
+    <TooltipTrigger asChild>
+      <div className="relative">
+        <Avatar className="h-6 w-6 ring-2 ring-white dark:ring-slate-800 shadow-sm">
+          <AvatarImage src={participant?.avatar || ''} alt={participant?.name} />
+          <AvatarFallback className="bg-linear-to-br from-wa-green to-sky-500 text-white font-semibold">
+            {participant.name[0].toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+        {isUserOnline(participant.id) && (
+          <div className="absolute top-0 -left-1 w-2 h-2 bg-emerald-500 rounded-full ring-2 ring-white dark:ring-slate-900" />
+        )}
+      </div>
+    </TooltipTrigger>
+    <TooltipContent>
+      <div className="text-center">
+        <p>{participant.name}</p>
+        <p className="text-xs text-slate-500">
+          {isUserOnline(participant.id) ? 'Online' : 'Offline'}
+        </p>
+      </div>
+    </TooltipContent>
+  </Tooltip>
+))}
        
       </div>
             {/* Call buttons - disabled during active calls */}

@@ -29,6 +29,11 @@ interface ChatState {
   setTyping: (chatId: string, isTyping: boolean) => void;
   initialize: () => void;
   cleanup: () => void;
+   onlineUsers: Set<string>; // Set of online user IDs
+  userStatus: Record<string, { status: 'ONLINE' | 'OFFLINE'; lastSeen?: string }>;
+  updateUserStatus: (userId: string, status: 'ONLINE' | 'OFFLINE', lastSeen?: string) => void;
+  setOnlineUsers: (userIds: string[]) => void;
+  isUserOnline: (userId: string) => boolean;
 }
 
 interface SendMessagePayload {
@@ -50,6 +55,9 @@ export const useChatStore = create<ChatState>()(
   devtools(
     persist(
       (set, get) => {
+
+      
+
         // WebSocket event handlers
         const handleNewMessage = (message: Message) => {
           const { roomId, id: messageId } = message;
@@ -219,6 +227,37 @@ export const useChatStore = create<ChatState>()(
             wsManager.setTyping(chatId, isTyping);
           },
 
+          onlineUsers: new Set<string>(),
+        userStatus: {},
+           updateUserStatus: (userId: string, status: 'ONLINE' | 'OFFLINE', lastSeen?: string) => {
+          set((state) => {
+            const newOnlineUsers = new Set(state.onlineUsers);
+            
+            if (status === 'ONLINE') {
+              newOnlineUsers.add(userId);
+            } else {
+              newOnlineUsers.delete(userId);
+            }
+
+            return {
+              onlineUsers: newOnlineUsers,
+              userStatus: {
+                ...state.userStatus,
+                [userId]: { status, lastSeen }
+              }
+            };
+          });
+        },
+
+
+           setOnlineUsers: (userIds: string[]) => {
+          set({ onlineUsers: new Set(userIds) });
+        },
+
+        isUserOnline: (userId: string) => {
+          return get().onlineUsers.has(userId);
+        },
+
           initialize: () => {
             // Connect to WebSocket first
             wsManager.connect();
@@ -292,10 +331,19 @@ export const useChatStore = create<ChatState>()(
                 return { typingUsers };
               });
             };
+            const onOnlineUsers = (userIds: string[]) => {
+            get().setOnlineUsers(userIds);
+          };
+
+            const onUserStatus = (data: { userId: string; status: 'ONLINE' | 'OFFLINE'; lastSeen?: string }) => {
+            get().updateUserStatus(data.userId, data.status, data.lastSeen);
+          };
 
             wsManager.on("newMessage", onNewMessage);
             wsManager.on("messageStatus", onMessageStatus);
             wsManager.on("typing", onTyping);
+             wsManager.on('userStatus', onUserStatus);
+          wsManager.on('onlineUsers', onOnlineUsers);
             wsManager.on("chatUpdate", (chat: Chat) => {
               set((state) => ({
                 chats: state.chats.map((c) =>
